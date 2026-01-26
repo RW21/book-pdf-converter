@@ -22,7 +22,6 @@ except ImportError:
 try:
     from .image_processing_cy import (
         OcrGetWordBlocks,
-        CalculatePageAlignmentShifts,
         PnOcrProcessForBook,
         PnOcrPageResult,
         PnOcrCandidate,
@@ -147,7 +146,7 @@ class PageNumberResult:
     3. Averaging X/Y positions per odd/even group
     4. Setting shift = average - page_position
 
-    Implemented in calculate_page_alignment_shifts_v2 via PnOcrProcessForBook.
+    Implemented in calculate_page_alignment_shifts via PnOcrProcessForBook.
     """
     detected_number: Optional[int] = None
     confidence: float = 0.0
@@ -600,7 +599,7 @@ def detect_all_page_number_candidates(
     return result
 
 
-def calculate_page_alignment_shifts_v2(
+def calculate_page_alignment_shifts(
     images: List[np.ndarray],
     image_width: int,
     image_height: int,
@@ -674,60 +673,3 @@ def calculate_page_alignment_shifts_v2(
         ))
 
     return results
-
-
-def calculate_page_alignment_shifts(
-    results: List[PageNumberResult],
-    image_width: int,
-) -> List[PageNumberResult]:
-    """
-    Calculate alignment shifts for all pages based on page number positions.
-
-    DEPRECATED: This function uses the old single-candidate approach.
-    Use calculate_page_alignment_shifts_v2 for the C# faithful implementation.
-
-    Port of C# lines 3617-3667 in SuperPdfUtil.cs.
-
-    This function calculates shift_x and shift_y for each page so that
-    page numbers align to the same position across all pages.
-
-    Args:
-        results: List of PageNumberResult from detect_page_number
-        image_width: Width of the page images
-
-    Returns:
-        Updated list of PageNumberResult with shift_x and shift_y filled in
-    """
-    if not CYTHON_AVAILABLE:
-        # Return as-is if Cython not available
-        return results
-
-    n = len(results)
-    if n == 0:
-        return results
-
-    # Extract bounding boxes and odd/even flags
-    bboxes = [r.bbox for r in results]
-    # Physical page numbers are 1-indexed:
-    # - index 0 = page 1 (odd), index 1 = page 2 (even), index 2 = page 3 (odd)
-    # is_odd_flags[i] = True means physical page (i+1) is odd
-    is_odd_flags = [(i % 2) == 0 for i in range(n)]
-
-    # Calculate shifts using Cython function
-    shifts = CalculatePageAlignmentShifts(bboxes, is_odd_flags, image_width)
-
-    # Update results with shifts
-    updated_results = []
-    for i, result in enumerate(results):
-        shift_x, shift_y = shifts[i] if i < len(shifts) else (0, 0)
-        updated_results.append(PageNumberResult(
-            detected_number=result.detected_number,
-            confidence=result.confidence,
-            location=result.location,
-            raw_text=result.raw_text,
-            shift_x=shift_x,
-            shift_y=shift_y,
-            bbox=result.bbox,
-        ))
-
-    return updated_results

@@ -465,68 +465,6 @@ def apply_global_color_adjustment(image: np.ndarray, param: GlobalColorParam) ->
     if len(image.shape) == 2:
         image = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
 
-    result = image.copy().astype(np.float32)
-    h, w = result.shape[:2]
-
-    clip_start = param.ghost_suppress_lum_threshold
-    clip_end = max(0, min(255, 255 - param.white_clip_range))
-
-    for y in range(h):
-        for x in range(w):
-            r, g, b = result[y, x]
-
-            # Step 1: Linear scaling
-            r = np.clip(r * param.scale_r + param.offset_r, 0, 255)
-            g = np.clip(g * param.scale_g + param.offset_g, 0, 255)
-            b = np.clip(b * param.scale_b + param.offset_b, 0, 255)
-
-            # Step 2: Smooth-step whitening for near-paper colors
-            lum = int((r * 299 + g * 587 + b * 114) / 1000)
-
-            if lum >= clip_start:
-                max_c = max(r, g, b)
-                min_c = min(r, g, b)
-                sat = 0 if max_c == 0 else int((max_c - min_c) * 255 / max_c)
-
-                dist = (abs(int(r) - param.paper_r) +
-                        abs(int(g) - param.paper_g) +
-                        abs(int(b) - param.paper_b))
-
-                if sat < param.sat_threshold and dist < param.color_dist_threshold:
-                    t = np.clip((lum - clip_start) / (clip_end - clip_start + 1e-6), 0.0, 1.0)
-                    wgt = t * t * (3.0 - 2.0 * t)  # Hermite smooth-step
-                    r = np.clip(r + (255 - r) * wgt, 0, 255)
-                    g = np.clip(g + (255 - g) * wgt, 0, 255)
-                    b = np.clip(b + (255 - b) * wgt, 0, 255)
-
-            # Step 3: Pastel pink removal (bleed suppression)
-            hue, _, _ = rgb_to_hsv(int(r), int(g), int(b))
-            max2 = max(r, g, b)
-            min2 = min(r, g, b)
-            sat2 = 0 if max2 == 0 else int((max2 - min2) * 255 / max2)
-            lum2 = int((r * 299 + g * 587 + b * 114) / 1000)
-
-            is_pastel_pink = (
-                lum2 > 230 and
-                sat2 < 30 and
-                (hue <= 40.0 or hue >= 330.0)
-            )
-
-            if is_pastel_pink:
-                r, g, b = 255, 255, 255
-
-            result[y, x] = [r, g, b]
-
-    return result.astype(np.uint8)
-
-
-def apply_global_color_adjustment_fast(image: np.ndarray, param: GlobalColorParam) -> np.ndarray:
-    """
-    Optimized vectorized version of apply_global_color_adjustment.
-    """
-    if len(image.shape) == 2:
-        image = cv2.cvtColor(image, cv2.COLOR_GRAY2RGB)
-
     result = image.astype(np.float32)
 
     # Step 1: Linear scaling (vectorized)

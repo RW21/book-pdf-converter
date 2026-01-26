@@ -8,9 +8,8 @@ dist/
 build/
 .eggs/
 
-# Cython
-*.c
-!converter/image_processing_cy.c
+# Cython generated
+converter/image_processing_cy.c
 
 # Virtual environments
 venv/
@@ -39,3 +38,4 @@ CLAUDE.md
 
 # Reference (original C# code, not distributed)
 reference/
+misc/

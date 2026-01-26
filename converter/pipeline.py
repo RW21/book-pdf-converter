@@ -57,7 +57,6 @@ from .ocr import (
     detect_page_number,
     find_page_number_offset,
     calculate_page_alignment_shifts,
-    calculate_page_alignment_shifts_v2,
     PageNumberResult,
 )
 
@@ -579,7 +578,7 @@ def _perform_pages_yohaku(
     # C# lines 3229-3620: Sophisticated cross-page validation for page numbers
     # This collects ALL number candidates per page, then uses cross-validation
     # to identify which numbers are actual page numbers (must increment sequentially)
-    ocr_results = calculate_page_alignment_shifts_v2(
+    ocr_results = calculate_page_alignment_shifts(
         ocr_images,
         INTERNAL_HIGH_RES_WIDTH,
         INTERNAL_HIGH_RES_HEIGHT,
