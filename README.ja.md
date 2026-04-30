@@ -23,6 +23,22 @@
 
 ### クイックインストール
 
+uvを使用する場合:
+
+```bash
+# リポジトリをクローン
+git clone https://github.com/robios/book-pdf-converter.git
+cd book-pdf-converter
+
+# ロックファイルに基づいて環境を同期
+uv sync
+
+# AIモデルをダウンロード・セットアップ（Macでは自動的にCoreMLに変換）
+uv run python scripts/setup_model.py
+```
+
+pipを使用する場合:
+
 ```bash
 # リポジトリをクローン
 git clone https://github.com/robios/book-pdf-converter.git
@@ -41,6 +57,8 @@ pip install .
 v2のYomiToku OCR出力を有効にする場合:
 
 ```bash
+uv sync --extra ocr
+# または
 pip install ".[ocr]"
 ```
 
@@ -115,12 +133,15 @@ CUDAアクセラレーションには、[CUDA付きPyTorch](https://pytorch.org/
 ```bash
 # AI鮮明化付きでPDFを変換
 book-pdf-converter input.pdf output.pdf
+uv run book-pdf-converter input.pdf output.pdf
 
 # AI鮮明化をスキップ（高速、前処理済みスキャン向け）
 book-pdf-converter input.pdf output.pdf --skip-enhancement
+uv run book-pdf-converter input.pdf output.pdf --skip-enhancement
 
 # YomiToku OCRも実行し、検索可能PDF/Markdown/HTML/JSONを生成
 book-pdf-converter input.pdf output.pdf --ocr
+uv run --extra ocr book-pdf-converter input.pdf output.pdf --ocr
 ```
 
 ### バッチ処理
@@ -130,6 +151,7 @@ book-pdf-converter input.pdf output.pdf --ocr
 ```bash
 # ディレクトリ内のすべてのPDFを変換
 book-pdf-converter-batch input_dir/ output_dir/
+uv run book-pdf-converter-batch input_dir/ output_dir/
 
 # 既に変換済みのファイルをスキップ
 book-pdf-converter-batch input_dir/ output_dir/ --skip-existing
@@ -139,6 +161,7 @@ book-pdf-converter-batch input_dir/ output_dir/ --continue-on-error
 
 # 変換後の出力ディレクトリに対してYomiToku OCRを実行
 book-pdf-converter-batch input_dir/ output_dir/ --ocr
+uv run --extra ocr book-pdf-converter-batch input_dir/ output_dir/ --ocr
 ```
 
 `book-pdf-converter-batch`は`book-pdf-converter`と同じオプションに加え、`--skip-existing`と`--continue-on-error`が使用できます。

@@ -22,6 +22,22 @@ Currently ported up to the original v2.00.
 
 ### Quick Install
 
+Using uv:
+
+```bash
+# Clone the repository
+git clone https://github.com/robios/book-pdf-converter.git
+cd book-pdf-converter
+
+# Sync the locked environment
+uv sync
+
+# Download and setup AI model (automatically converts to CoreML on Mac)
+uv run python scripts/setup_model.py
+```
+
+Using pip:
+
 ```bash
 # Clone the repository
 git clone https://github.com/robios/book-pdf-converter.git
@@ -40,6 +56,8 @@ pip install .
 To enable v2 YomiToku OCR output:
 
 ```bash
+uv sync --extra ocr
+# or
 pip install ".[ocr]"
 ```
 
@@ -114,12 +132,15 @@ For CUDA acceleration, install [PyTorch with CUDA](https://pytorch.org/get-start
 ```bash
 # Convert PDF with AI enhancement
 book-pdf-converter input.pdf output.pdf
+uv run book-pdf-converter input.pdf output.pdf
 
 # Skip AI enhancement (faster, for pre-processed scans)
 book-pdf-converter input.pdf output.pdf --skip-enhancement
+uv run book-pdf-converter input.pdf output.pdf --skip-enhancement
 
 # Also run YomiToku OCR and produce searchable PDF/Markdown/HTML/JSON outputs
 book-pdf-converter input.pdf output.pdf --ocr
+uv run --extra ocr book-pdf-converter input.pdf output.pdf --ocr
 ```
 
 ### Batch Processing
@@ -129,6 +150,7 @@ Convert multiple PDFs in a directory. Folder structure is preserved.
 ```bash
 # Convert all PDFs in a directory
 book-pdf-converter-batch input_dir/ output_dir/
+uv run book-pdf-converter-batch input_dir/ output_dir/
 
 # Skip already converted files
 book-pdf-converter-batch input_dir/ output_dir/ --skip-existing
@@ -138,6 +160,7 @@ book-pdf-converter-batch input_dir/ output_dir/ --continue-on-error
 
 # Convert all PDFs, then run YomiToku OCR over the converted output directory
 book-pdf-converter-batch input_dir/ output_dir/ --ocr
+uv run --extra ocr book-pdf-converter-batch input_dir/ output_dir/ --ocr
 ```
 
 `book-pdf-converter-batch` supports the same options as `book-pdf-converter`, plus `--skip-existing` and `--continue-on-error`.
