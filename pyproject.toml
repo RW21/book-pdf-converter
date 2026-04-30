@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "book-pdf-converter"
-version = "1.0.0"
+version = "2.0.0"
 description = "PDF converter with AI enhancement for scanned documents"
 requires-python = ">=3.10,<3.14"
 license = "AGPL-3.0-or-later"
@@ -19,6 +19,14 @@ dependencies = [
     "spandrel>=0.1.0; sys_platform != 'darwin'",
 ]
 
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+ocr = [
+    "yomitoku==0.10.3",
+]
+
 [project.scripts]
 book-pdf-converter = "converter.cli:main"
 book-pdf-converter-batch = "converter.cli_batch:main"
@@ -29,3 +37,6 @@ packages = ["converter", "converter.models"]
 [tool.setuptools.package-data]
 converter = ["*.pyx", "*.so", "*.pyd"]
 "converter.models" = ["*.mlpackage", "*.pth", "*.onnx", ".gitkeep"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

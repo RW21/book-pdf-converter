@@ -9,7 +9,7 @@
 
 A tool that converts scanned book PDFs into high-quality documents comparable to digital books, using AI image processing and advanced image processing techniques. For more details, see the original [DN_SuperBook_PDF_Converter](https://github.com/dnobori/DN_SuperBook_PDF_Converter).
 
-Currently ported up to the original v1.00.
+Currently ported up to the original v2.00.
 
 ## Installation
 
@@ -18,6 +18,7 @@ Currently ported up to the original v1.00.
 - Python 3.10–3.13 (3.14+ not supported by dependencies)
 - C compiler (for building Cython extensions)
 - [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) (used for page number detection)
+- Optional: [YomiToku](https://github.com/kotaro-kinoshita/yomitoku) for full-document Japanese AI OCR output
 
 ### Quick Install
 
@@ -34,6 +35,12 @@ python scripts/setup_model.py
 
 # Build Cython extensions and install (model is included in package)
 pip install .
+```
+
+To enable v2 YomiToku OCR output:
+
+```bash
+pip install ".[ocr]"
 ```
 
 ### Platform-Specific Setup
@@ -110,6 +117,9 @@ book-pdf-converter input.pdf output.pdf
 
 # Skip AI enhancement (faster, for pre-processed scans)
 book-pdf-converter input.pdf output.pdf --skip-enhancement
+
+# Also run YomiToku OCR and produce searchable PDF/Markdown/HTML/JSON outputs
+book-pdf-converter input.pdf output.pdf --ocr
 ```
 
 ### Batch Processing
@@ -125,6 +135,9 @@ book-pdf-converter-batch input_dir/ output_dir/ --skip-existing
 
 # Continue on error
 book-pdf-converter-batch input_dir/ output_dir/ --continue-on-error
+
+# Convert all PDFs, then run YomiToku OCR over the converted output directory
+book-pdf-converter-batch input_dir/ output_dir/ --ocr
 ```
 
 `book-pdf-converter-batch` supports the same options as `book-pdf-converter`, plus `--skip-existing` and `--continue-on-error`.
@@ -141,6 +154,12 @@ book-pdf-converter input.pdf output.pdf --model /path/to/model.pth
 # Adjust margin percentage (default: 7%)
 book-pdf-converter input.pdf output.pdf --margin-percent 5
 
+# Run OCR on CPU instead of CUDA
+book-pdf-converter input.pdf output.pdf --ocr --ocr-device cpu
+
+# Restrict OCR outputs
+book-pdf-converter input.pdf output.pdf --ocr --ocr-formats pdf,md,json
+
 ```
 
 ### Full Options Reference
@@ -150,7 +169,12 @@ usage: book-pdf-converter [-h] [--model MODEL] [--scale SCALE] [--tile TILE]
                      [--skip-enhancement] [--dpi DPI]
                      [--margin-percent MARGIN_PERCENT] [--bypass-first]
                      [--bypass-last] [--denoise-strength DENOISE_STRENGTH]
-                     [--ocr-lang OCR_LANG]
+                     [--ocr-lang OCR_LANG] [--ocr]
+                     [--ocr-output-dir OCR_OUTPUT_DIR]
+                     [--ocr-formats OCR_FORMATS]
+                     [--ocr-device {cuda,cpu,mps}] [--ocr-dpi OCR_DPI]
+                     [--ocr-lite] [--ocr-timeout OCR_TIMEOUT]
+                     [--ocr-pdf-quality {high,middle,low}]
                      [--pdf-format {jpeg,png}] [--jpeg-quality JPEG_QUALITY]
                      [--max-pages MAX_PAGES] [--keep-temp] [--quiet]
                      [--workers WORKERS]
@@ -172,6 +196,14 @@ Options:
   --bypass-last         Skip processing last page (back cover)
   --denoise-strength N  Denoising strength for deskew (default: 20, 0 to disable)
   --ocr-lang LANG       Tesseract language codes (default: eng+jpn)
+  --ocr                 Run optional YomiToku OCR after conversion
+  --ocr-output-dir DIR  Directory for YomiToku outputs (default: output PDF directory/Post_OCR_Dir)
+  --ocr-formats LIST    Comma-separated OCR formats: pdf, md, md-paged, html, html-paged, json
+  --ocr-device DEVICE   YomiToku device: cuda, cpu, or mps (default: cuda)
+  --ocr-dpi DPI         YomiToku PDF reading DPI (default: 300)
+  --ocr-lite            Use YomiToku lightweight mode
+  --ocr-timeout SECS    YomiToku timeout in seconds per format (default: 18000)
+  --ocr-pdf-quality Q   YomiToku searchable PDF quality: high, middle, or low
   --pdf-format FMT      Image format in PDF: jpeg or png (default: jpeg)
   --jpeg-quality N      JPEG quality 0-100 (default: 70)
   --max-pages N         Maximum pages to process (for testing)
@@ -189,6 +221,7 @@ This port faithfully reproduces the original C# implementation, with the followi
 | `--bypass-first/last` | Added option to skip deskew/color/crop for cover pages while still applying AI enhancement |
 | PDF extraction resize omitted | C# resizes to A4 (2480×3508) at extraction, but both pipelines normalize to internal high-res (4960×7016), making initial resize redundant |
 | Deskew | C# uses ImageMagick external binary on high-res images. This port uses Radon transform ported to Cython, detecting angle on original extracted images with denoising, then applying rotation to high-res images |
+| YomiToku integration | v2 OCR is implemented as an optional Python extra and subprocess call to the `yomitoku` CLI, rather than bundled as a mandatory dependency |
 
 There may also be minor behavioral differences due to porting errors.
 
@@ -220,6 +253,8 @@ book-pdf-converter input.pdf output.pdf --tile 256
 This project is licensed under **AGPL-3.0** (GNU Affero General Public License v3.0), the same as the original [DN_SuperBook_PDF_Converter](https://github.com/dnobori/DN_SuperBook_PDF_Converter).
 
 See [LICENSE](LICENSE) for the full license text.
+
+YomiToku is a separate optional dependency licensed under **CC BY-NC-SA 4.0**. Check the YomiToku license before using `--ocr`, especially for commercial use.
 
 ## Acknowledgements
 

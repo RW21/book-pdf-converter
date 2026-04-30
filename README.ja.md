@@ -10,7 +10,7 @@
 スキャンした書籍PDFを、AI画像処理と高度な画像処理技術により、デジタル書籍並みの高品質なドキュメントに変換するツールです。
 詳しくは本家[DN_SuperBook_PDF_Converter](https://github.com/dnobori/DN_SuperBook_PDF_Converter)をご覧ください。
 
-現在本家v1.00の移植まで完了しています。
+現在本家v2.00の移植まで完了しています。
 
 ## インストール
 
@@ -19,6 +19,7 @@
 - Python 3.10〜3.13（3.14以降は依存ライブラリが未対応）
 - Cコンパイラ（Cython拡張のビルド用）
 - [Tesseract OCR](https://github.com/tesseract-ocr/tesseract)（ページ番号検出に使用）
+- 任意: [YomiToku](https://github.com/kotaro-kinoshita/yomitoku)（日本語AI-OCR出力に使用）
 
 ### クイックインストール
 
@@ -35,6 +36,12 @@ python scripts/setup_model.py
 
 # Cython拡張をビルドしてインストール（モデルもパッケージに含まれる）
 pip install .
+```
+
+v2のYomiToku OCR出力を有効にする場合:
+
+```bash
+pip install ".[ocr]"
 ```
 
 ### プラットフォーム別セットアップ
@@ -111,6 +118,9 @@ book-pdf-converter input.pdf output.pdf
 
 # AI鮮明化をスキップ（高速、前処理済みスキャン向け）
 book-pdf-converter input.pdf output.pdf --skip-enhancement
+
+# YomiToku OCRも実行し、検索可能PDF/Markdown/HTML/JSONを生成
+book-pdf-converter input.pdf output.pdf --ocr
 ```
 
 ### バッチ処理
@@ -126,6 +136,9 @@ book-pdf-converter-batch input_dir/ output_dir/ --skip-existing
 
 # エラーが発生しても続行
 book-pdf-converter-batch input_dir/ output_dir/ --continue-on-error
+
+# 変換後の出力ディレクトリに対してYomiToku OCRを実行
+book-pdf-converter-batch input_dir/ output_dir/ --ocr
 ```
 
 `book-pdf-converter-batch`は`book-pdf-converter`と同じオプションに加え、`--skip-existing`と`--continue-on-error`が使用できます。
@@ -142,6 +155,12 @@ book-pdf-converter input.pdf output.pdf --model /path/to/model.pth
 # 余白のパーセンテージを調整（デフォルト: 7%）
 book-pdf-converter input.pdf output.pdf --margin-percent 5
 
+# CUDAではなくCPUでOCRを実行
+book-pdf-converter input.pdf output.pdf --ocr --ocr-device cpu
+
+# OCR出力形式を限定
+book-pdf-converter input.pdf output.pdf --ocr --ocr-formats pdf,md,json
+
 ```
 
 ### 全オプションリファレンス
@@ -151,7 +170,12 @@ usage: book-pdf-converter [-h] [--model MODEL] [--scale SCALE] [--tile TILE]
                      [--skip-enhancement] [--dpi DPI]
                      [--margin-percent MARGIN_PERCENT] [--bypass-first]
                      [--bypass-last] [--denoise-strength DENOISE_STRENGTH]
-                     [--ocr-lang OCR_LANG]
+                     [--ocr-lang OCR_LANG] [--ocr]
+                     [--ocr-output-dir OCR_OUTPUT_DIR]
+                     [--ocr-formats OCR_FORMATS]
+                     [--ocr-device {cuda,cpu,mps}] [--ocr-dpi OCR_DPI]
+                     [--ocr-lite] [--ocr-timeout OCR_TIMEOUT]
+                     [--ocr-pdf-quality {high,middle,low}]
                      [--pdf-format {jpeg,png}] [--jpeg-quality JPEG_QUALITY]
                      [--max-pages MAX_PAGES] [--keep-temp] [--quiet]
                      [--workers WORKERS]
@@ -173,6 +197,14 @@ usage: book-pdf-converter [-h] [--model MODEL] [--scale SCALE] [--tile TILE]
   --bypass-last         最後のページ（裏表紙）の処理をスキップ
   --denoise-strength N  傾き補正用ノイズ除去強度（デフォルト: 20、0で無効）
   --ocr-lang LANG       Tesseractの言語コード（デフォルト: eng+jpn）
+  --ocr                 変換後に任意のYomiToku OCRを実行
+  --ocr-output-dir DIR  YomiToku出力ディレクトリ（デフォルト: 出力PDFディレクトリ/Post_OCR_Dir）
+  --ocr-formats LIST    OCR出力形式: pdf, md, md-paged, html, html-paged, json
+  --ocr-device DEVICE   YomiTokuの実行デバイス: cuda, cpu, mps（デフォルト: cuda）
+  --ocr-dpi DPI         YomiTokuのPDF読み取りDPI（デフォルト: 300）
+  --ocr-lite            YomiTokuの軽量モードを使用
+  --ocr-timeout SECS    形式ごとのYomiTokuタイムアウト秒数（デフォルト: 18000）
+  --ocr-pdf-quality Q   YomiToku検索可能PDF品質: high, middle, low
   --pdf-format FMT      PDF内の画像形式: jpegまたはpng（デフォルト: jpeg）
   --jpeg-quality N      JPEG品質 0-100（デフォルト: 70）
   --max-pages N         処理する最大ページ数（テスト用）
@@ -190,6 +222,7 @@ usage: book-pdf-converter [-h] [--model MODEL] [--scale SCALE] [--tile TILE]
 | `--bypass-first/last` | 表紙ページの傾き補正/色調整/クロップをスキップしつつ、AI鮮明化は適用するオプションを追加 |
 | PDF抽出時のリサイズ省略 | C#は抽出時にA4サイズ（2480×3508）にリサイズするが、両パイプラインとも内部高解像度（4960×7016）に正規化するため省略 |
 | 傾き補正 | C#はImageMagick外部バイナリで高解像度画像に対して処理。本移植版はRadon変換をCythonに移植し、元の抽出画像でノイズ除去後に角度検出、高解像度画像に回転を適用 |
+| YomiToku連携 | v2 OCRは任意のPython extraと`yomitoku` CLIのサブプロセス呼び出しとして実装 |
 
 また、移植ミスなどにより、細かい動作が異なる場合があります。悪しからずご了承下さい。
 
@@ -221,6 +254,8 @@ book-pdf-converter input.pdf output.pdf --tile 256
 このプロジェクトは、元の [DN_SuperBook_PDF_Converter](https://github.com/dnobori/DN_SuperBook_PDF_Converter) と同じ **AGPL-3.0**（GNU Affero General Public License v3.0）でライセンスされています。
 
 ライセンス全文は [LICENSE](LICENSE) を参照してください。
+
+YomiTokuは別ライセンス（**CC BY-NC-SA 4.0**）の任意依存関係です。特に商用利用の場合、`--ocr`を使用する前にYomiTokuのライセンスを確認してください。
 
 ## 謝辞
 

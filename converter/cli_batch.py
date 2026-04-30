@@ -90,6 +90,24 @@ Examples:
     parser.add_argument('--jpeg-quality', type=int, default=70,
                         help='JPEG quality 0-100 (default: 70)')
 
+    # Optional YomiToku OCR output
+    parser.add_argument('--ocr', action='store_true',
+                        help='Run optional YomiToku OCR after batch conversion')
+    parser.add_argument('--ocr-output-dir', type=str, default=None,
+                        help='Directory for YomiToku outputs (default: output_dir/Post_OCR_Dir)')
+    parser.add_argument('--ocr-formats', type=str, default='pdf,md,md-paged,html,html-paged,json',
+                        help='Comma-separated OCR formats: pdf, md, md-paged, html, html-paged, json')
+    parser.add_argument('--ocr-device', type=str, default='cuda', choices=['cuda', 'cpu', 'mps'],
+                        help='YomiToku device (default: cuda)')
+    parser.add_argument('--ocr-dpi', type=int, default=300,
+                        help='YomiToku PDF reading DPI (default: 300)')
+    parser.add_argument('--ocr-lite', action='store_true',
+                        help='Use YomiToku lightweight mode')
+    parser.add_argument('--ocr-timeout', type=int, default=5 * 3600,
+                        help='YomiToku timeout in seconds per format (default: 18000)')
+    parser.add_argument('--ocr-pdf-quality', type=str, default='high', choices=['high', 'middle', 'low'],
+                        help='YomiToku searchable PDF quality (default: high)')
+
     # Debug options
     parser.add_argument('--max-pages', type=int, default=None,
                         help='Maximum pages to process per PDF (for testing)')
@@ -113,8 +131,22 @@ Examples:
         print(f"Error: Not a directory: {input_dir}", file=sys.stderr)
         sys.exit(1)
 
-    # Create output directory
     output_dir = Path(args.output_dir).resolve()
+    if input_dir == output_dir:
+        print("Error: input_dir and output_dir must not be the same directory.", file=sys.stderr)
+        sys.exit(1)
+
+    ocr_formats = None
+    if args.ocr:
+        from .yomitoku import parse_formats
+
+        try:
+            ocr_formats = parse_formats(args.ocr_formats)
+        except ValueError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
+
+    # Create output directory
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Find all PDFs
@@ -238,6 +270,39 @@ Examples:
             if not args.continue_on_error:
                 print(f"\nStopping due to error. Use --continue-on-error to continue.", file=sys.stderr)
                 sys.exit(1)
+
+    if args.ocr:
+        from .yomitoku import (
+            POST_OCR_DIR_NAME,
+            YomiTokuOptions,
+            run_yomitoku_for_directory,
+        )
+
+        ocr_output_dir = (
+            Path(args.ocr_output_dir).resolve()
+            if args.ocr_output_dir
+            else output_dir / POST_OCR_DIR_NAME
+        )
+        if not args.quiet:
+            print()
+            print("YomiToku OCR enabled.")
+            print("YomiToku is licensed separately (CC BY-NC-SA 4.0). Check its license before commercial use.")
+            print(f"  OCR source: {output_dir}")
+            print(f"  OCR output: {ocr_output_dir}")
+
+        yomi_options = YomiTokuOptions(
+            formats=ocr_formats,
+            device=args.ocr_device,
+            dpi=args.ocr_dpi,
+            lite=args.ocr_lite,
+            timeout_seconds=args.ocr_timeout,
+            pdf_quality=args.ocr_pdf_quality,
+        )
+        try:
+            run_yomitoku_for_directory(output_dir, ocr_output_dir, options=yomi_options)
+        except Exception as e:
+            print(f"YomiToku OCR failed: {e}", file=sys.stderr)
+            sys.exit(1)
 
     # Summary
     print(f"\n{'='*60}")

@@ -75,6 +75,24 @@ Examples:
     parser.add_argument('--jpeg-quality', type=int, default=70,
                         help='JPEG quality 0-100 (default: 70)')
 
+    # Optional YomiToku OCR output
+    parser.add_argument('--ocr', action='store_true',
+                        help='Run optional YomiToku OCR after conversion')
+    parser.add_argument('--ocr-output-dir', type=str, default=None,
+                        help='Directory for YomiToku outputs (default: output PDF directory/Post_OCR_Dir)')
+    parser.add_argument('--ocr-formats', type=str, default='pdf,md,md-paged,html,html-paged,json',
+                        help='Comma-separated OCR formats: pdf, md, md-paged, html, html-paged, json')
+    parser.add_argument('--ocr-device', type=str, default='cuda', choices=['cuda', 'cpu', 'mps'],
+                        help='YomiToku device (default: cuda)')
+    parser.add_argument('--ocr-dpi', type=int, default=300,
+                        help='YomiToku PDF reading DPI (default: 300)')
+    parser.add_argument('--ocr-lite', action='store_true',
+                        help='Use YomiToku lightweight mode')
+    parser.add_argument('--ocr-timeout', type=int, default=5 * 3600,
+                        help='YomiToku timeout in seconds per format (default: 18000)')
+    parser.add_argument('--ocr-pdf-quality', type=str, default='high', choices=['high', 'middle', 'low'],
+                        help='YomiToku searchable PDF quality (default: high)')
+
     # Debug options
     parser.add_argument('--max-pages', type=int, default=None,
                         help='Maximum pages to process (for testing)')
@@ -94,6 +112,16 @@ Examples:
     if not input_path.exists():
         print(f"Error: Input file not found: {input_path}", file=sys.stderr)
         sys.exit(1)
+
+    ocr_formats = None
+    if args.ocr:
+        from .yomitoku import parse_formats
+
+        try:
+            ocr_formats = parse_formats(args.ocr_formats)
+        except ValueError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            sys.exit(1)
 
     # Auto-detect model if not specified
     if not args.skip_enhancement and not args.model:
@@ -196,6 +224,34 @@ Examples:
                 print(f"  Page offset: {result.page_number_offset}")
             if result.physical_page_start and result.logical_page_start:
                 print(f"  Page mapping: Physical {result.physical_page_start} → Logical {result.logical_page_start}")
+
+        if args.ocr:
+            from .yomitoku import (
+                POST_OCR_DIR_NAME,
+                YomiTokuOptions,
+                run_yomitoku_for_pdf,
+            )
+
+            ocr_output_dir = (
+                Path(args.ocr_output_dir).resolve()
+                if args.ocr_output_dir
+                else Path(args.output).resolve().parent / POST_OCR_DIR_NAME
+            )
+            if not args.quiet:
+                print()
+                print("YomiToku OCR enabled.")
+                print("YomiToku is licensed separately (CC BY-NC-SA 4.0). Check its license before commercial use.")
+                print(f"  OCR output: {ocr_output_dir}")
+
+            yomi_options = YomiTokuOptions(
+                formats=ocr_formats,
+                device=args.ocr_device,
+                dpi=args.ocr_dpi,
+                lite=args.ocr_lite,
+                timeout_seconds=args.ocr_timeout,
+                pdf_quality=args.ocr_pdf_quality,
+            )
+            run_yomitoku_for_pdf(result.output_path, ocr_output_dir, options=yomi_options)
 
     except KeyboardInterrupt:
         print("\nCancelled.", file=sys.stderr)
