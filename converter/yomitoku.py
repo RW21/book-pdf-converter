@@ -8,6 +8,7 @@ YomiToku a hard runtime dependency of the converter package.
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -42,7 +43,6 @@ class YomiTokuOptions:
     figure_letter: bool = True
     encoding: str = "utf-8-sig"
     timeout_seconds: int = 5 * 3600
-    pdf_quality: str = "high"
 
 
 @dataclass(frozen=True)
@@ -92,6 +92,19 @@ def destination_path_for_test(
     return _destination_path(Path(dst_dir), Path(relative_stem), spec)
 
 
+def select_text_output_for_test(
+    tmp_out: str | Path,
+    requested_format: str,
+    src_pdf_path: str | Path,
+    options: YomiTokuOptions | None = None,
+) -> Path:
+    """Expose paged output assembly for unit tests."""
+    options = options or YomiTokuOptions()
+    formats = parse_formats([requested_format])
+    spec = _FORMAT_SPECS[formats[0]]
+    return _select_text_output(Path(tmp_out), spec, options, Path(src_pdf_path))
+
+
 def parse_formats(value: str | Iterable[str] | None) -> tuple[str, ...]:
     """Parse and validate a comma-separated YomiToku format list."""
     if value is None:
@@ -136,7 +149,9 @@ def run_yomitoku_for_directory(
         raise FileNotFoundError(f"PDF directory not found: {src_pdf_dir}")
 
     pdfs = []
-    for path in sorted(src_pdf_dir.rglob("*.pdf")):
+    for path in sorted(src_pdf_dir.rglob("*")):
+        if not path.is_file() or path.suffix.lower() != ".pdf":
+            continue
         if _is_relative_to(path.resolve(), dst_dir):
             continue
         try:
@@ -277,8 +292,6 @@ def _build_yomitoku_command(
         cmd.append("--ignore_meta")
     if options.lite:
         cmd.append("--lite")
-    if spec.cli_format == "pdf" and options.pdf_quality != "high":
-        cmd.extend(["--pdf_quality", options.pdf_quality])
 
     return cmd
 
@@ -289,7 +302,7 @@ def _select_text_output(
     options: YomiTokuOptions,
     src_pdf_path: Path,
 ) -> Path:
-    files = sorted(tmp_out.glob(f"*.{spec.extension}"))
+    files = sorted(tmp_out.glob(f"*.{spec.extension}"), key=_yomitoku_page_sort_key)
     if not files:
         raise RuntimeError(f"YomiToku did not produce a .{spec.extension} file.")
 
@@ -346,6 +359,13 @@ def _single_output_file(tmp_out: Path, extension: str) -> Path:
     if len(files) != 1:
         raise RuntimeError(f"Expected one .{extension} file, found {len(files)}.")
     return files[0]
+
+
+def _yomitoku_page_sort_key(path: Path) -> tuple[int, int | str]:
+    match = re.search(r"_p(\d+)$", path.stem)
+    if match:
+        return (0, int(match.group(1)))
+    return (1, path.name)
 
 
 def _is_relative_to(path: Path, parent: Path) -> bool:

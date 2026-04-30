@@ -105,8 +105,6 @@ Examples:
                         help='Use YomiToku lightweight mode')
     parser.add_argument('--ocr-timeout', type=int, default=5 * 3600,
                         help='YomiToku timeout in seconds per format (default: 18000)')
-    parser.add_argument('--ocr-pdf-quality', type=str, default='high', choices=['high', 'middle', 'low'],
-                        help='YomiToku searchable PDF quality (default: high)')
 
     # Debug options
     parser.add_argument('--max-pages', type=int, default=None,
@@ -296,7 +294,6 @@ Examples:
             dpi=args.ocr_dpi,
             lite=args.ocr_lite,
             timeout_seconds=args.ocr_timeout,
-            pdf_quality=args.ocr_pdf_quality,
         )
         try:
             run_yomitoku_for_directory(output_dir, ocr_output_dir, options=yomi_options)

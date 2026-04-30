@@ -198,7 +198,6 @@ usage: book-pdf-converter [-h] [--model MODEL] [--scale SCALE] [--tile TILE]
                      [--ocr-formats OCR_FORMATS]
                      [--ocr-device {cuda,cpu,mps}] [--ocr-dpi OCR_DPI]
                      [--ocr-lite] [--ocr-timeout OCR_TIMEOUT]
-                     [--ocr-pdf-quality {high,middle,low}]
                      [--pdf-format {jpeg,png}] [--jpeg-quality JPEG_QUALITY]
                      [--max-pages MAX_PAGES] [--keep-temp] [--quiet]
                      [--workers WORKERS]
@@ -227,7 +226,6 @@ usage: book-pdf-converter [-h] [--model MODEL] [--scale SCALE] [--tile TILE]
   --ocr-dpi DPI         YomiTokuのPDF読み取りDPI（デフォルト: 300）
   --ocr-lite            YomiTokuの軽量モードを使用
   --ocr-timeout SECS    形式ごとのYomiTokuタイムアウト秒数（デフォルト: 18000）
-  --ocr-pdf-quality Q   YomiToku検索可能PDF品質: high, middle, low
   --pdf-format FMT      PDF内の画像形式: jpegまたはpng（デフォルト: jpeg）
   --jpeg-quality N      JPEG品質 0-100（デフォルト: 70）
   --max-pages N         処理する最大ページ数（テスト用）

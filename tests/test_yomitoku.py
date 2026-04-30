@@ -9,6 +9,7 @@ from converter.yomitoku import (
     destination_path_for_test,
     parse_formats,
     run_yomitoku_for_directory,
+    select_text_output_for_test,
 )
 
 
@@ -53,20 +54,9 @@ def test_build_command_for_paged_markdown_omits_combine():
     assert "--combine" not in cmd
 
 
-def test_build_command_for_non_default_pdf_quality():
-    default_cmd = build_yomitoku_command_for_test("/tmp/input.pdf", "/tmp/out", "pdf")
-    assert "--pdf_quality" not in default_cmd
-
-    middle_cmd = build_yomitoku_command_for_test(
-        "/tmp/input.pdf",
-        "/tmp/out",
-        "pdf",
-        YomiTokuOptions(pdf_quality="middle"),
-    )
-    assert ["--pdf_quality", "middle"] == [
-        middle_cmd[middle_cmd.index("--pdf_quality")],
-        middle_cmd[middle_cmd.index("--pdf_quality") + 1],
-    ]
+def test_build_command_for_pdf_omits_unsupported_quality_flag():
+    cmd = build_yomitoku_command_for_test("/tmp/input.pdf", "/tmp/out", "pdf")
+    assert "--pdf_quality" not in cmd
 
 
 def test_run_directory_skips_post_ocr_dir_and_output_dir(tmp_path, monkeypatch):
@@ -77,7 +67,7 @@ def test_run_directory_skips_post_ocr_dir_and_output_dir(tmp_path, monkeypatch):
     output_dir = src_dir / "Post_OCR_Dir"
     output_dir.mkdir()
 
-    book = nested / "book.pdf"
+    book = nested / "Book.PDF"
     book.write_bytes(b"%PDF-1.4\n")
     ignored = output_dir / "already-ocred.pdf"
     ignored.write_bytes(b"%PDF-1.4\n")
@@ -93,4 +83,17 @@ def test_run_directory_skips_post_ocr_dir_and_output_dir(tmp_path, monkeypatch):
     outputs = run_yomitoku_for_directory(src_dir, output_dir)
 
     assert outputs == [output_dir / "dummy.pdf"]
-    assert calls == [(book, output_dir, Path("nested/book"))]
+    assert calls == [(book, output_dir, Path("nested/Book"))]
+
+
+def test_paged_output_assembly_uses_numeric_page_order(tmp_path):
+    (tmp_path / "ocr_test_p1.md").write_text("page 1", encoding="utf-8")
+    (tmp_path / "ocr_test_p10.md").write_text("page 10", encoding="utf-8")
+    (tmp_path / "ocr_test_p2.md").write_text("page 2", encoding="utf-8")
+    src_pdf = tmp_path / "source.pdf"
+    src_pdf.write_bytes(b"not a real pdf")
+
+    output = select_text_output_for_test(tmp_path, "md-paged", src_pdf)
+    body = output.read_text(encoding="utf-8")
+
+    assert body.index("page 1") < body.index("page 2") < body.index("page 10")

@@ -197,7 +197,6 @@ usage: book-pdf-converter [-h] [--model MODEL] [--scale SCALE] [--tile TILE]
                      [--ocr-formats OCR_FORMATS]
                      [--ocr-device {cuda,cpu,mps}] [--ocr-dpi OCR_DPI]
                      [--ocr-lite] [--ocr-timeout OCR_TIMEOUT]
-                     [--ocr-pdf-quality {high,middle,low}]
                      [--pdf-format {jpeg,png}] [--jpeg-quality JPEG_QUALITY]
                      [--max-pages MAX_PAGES] [--keep-temp] [--quiet]
                      [--workers WORKERS]
@@ -226,7 +225,6 @@ Options:
   --ocr-dpi DPI         YomiToku PDF reading DPI (default: 300)
   --ocr-lite            Use YomiToku lightweight mode
   --ocr-timeout SECS    YomiToku timeout in seconds per format (default: 18000)
-  --ocr-pdf-quality Q   YomiToku searchable PDF quality: high, middle, or low
   --pdf-format FMT      Image format in PDF: jpeg or png (default: jpeg)
   --jpeg-quality N      JPEG quality 0-100 (default: 70)
   --max-pages N         Maximum pages to process (for testing)
