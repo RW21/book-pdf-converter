@@ -17,6 +17,7 @@ class BaseEnhancer(ABC):
 
     # Native scale of the model (set by subclass)
     native_scale: int = 4
+    max_input_size: Optional[int] = None
 
     def __init__(self, model_path: str | Path, scale: int = 2, tile_size: int = 512):
         self.model_path = Path(model_path)
@@ -85,13 +86,26 @@ class BaseEnhancer(ABC):
         # Output buffer
         output = np.zeros((out_h, out_w, 3), dtype=np.uint8)
 
+        tile_size = self.tile_size
+        if self.max_input_size is not None:
+            # CoreML models converted by scripts/setup_model.py accept inputs up
+            # to 1024px. Padding is part of the model input, so keep the padded
+            # tile within that limit while honoring larger requested tile sizes.
+            max_tile_size = self.max_input_size - (tile_pad * 2)
+            tile_size = min(tile_size, max_tile_size)
+            if tile_size <= 0:
+                raise ValueError(
+                    f"tile_pad={tile_pad} is too large for model max input "
+                    f"size {self.max_input_size}"
+                )
+
         # C# approach: tile_size stride with tile_pad padding on each side
         # Tiles don't overlap in the output - padding is for inference only
-        for y in range(0, h, self.tile_size):
-            for x in range(0, w, self.tile_size):
+        for y in range(0, h, tile_size):
+            for x in range(0, w, tile_size):
                 # Tile boundaries in input
-                y_end = min(y + self.tile_size, h)
-                x_end = min(x + self.tile_size, w)
+                y_end = min(y + tile_size, h)
+                x_end = min(x + tile_size, w)
                 tile_h = y_end - y
                 tile_w = x_end - x
 
@@ -146,6 +160,7 @@ class CoreMLEnhancer(BaseEnhancer):
 
     # Real-ESRGAN models are natively 4x
     native_scale: int = 4
+    max_input_size: Optional[int] = 1024
 
     def __init__(self, model_path: str | Path, scale: int = 2, tile_size: int = 512):
         super().__init__(model_path, scale, tile_size)

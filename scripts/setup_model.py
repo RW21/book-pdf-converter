@@ -72,6 +72,14 @@ def convert_to_coreml(pth_path: Path, output_path: Path) -> bool:
     try:
         import torch
         import coremltools as ct
+        # basicsr 1.4.x imports torchvision.transforms.functional_tensor, which
+        # was removed in newer torchvision releases. The functions it needs are
+        # still available from torchvision.transforms.functional.
+        import torchvision.transforms.functional as torchvision_functional
+        sys.modules.setdefault(
+            "torchvision.transforms.functional_tensor",
+            torchvision_functional,
+        )
         from basicsr.archs.rrdbnet_arch import RRDBNet
     except ImportError as e:
         print(f"  Missing dependencies: {e}")
